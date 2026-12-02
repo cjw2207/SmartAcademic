@@ -1,0 +1,3 @@
+package main;
+import storage.ClientDataStore;import view.LoginDialog;import view.MainFrame;import javax.swing.*;
+public class Main { private static ClientDataStore db; public static void main(String[] args){try{UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());}catch(Exception ignored){} try{db=new ClientDataStore();}catch(Exception ex){JOptionPane.showMessageDialog(null,"Local storage initialization failed: "+ex.getMessage());return;} SwingUtilities.invokeLater(Main::launchLogin);} public static void launchLogin(){ClientDataStore.Account a=LoginDialog.show();if(a!=null)new MainFrame(db,a).setVisible(true);else System.exit(0);} }

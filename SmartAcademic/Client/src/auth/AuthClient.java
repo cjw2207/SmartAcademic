@@ -1,0 +1,14 @@
+package auth;
+import storage.ClientDataStore;
+import java.io.*;import java.net.*;import java.nio.charset.StandardCharsets;import java.nio.file.*;import java.util.*;
+public final class AuthClient {
+ private static final int MAX=4096; private AuthClient(){}
+ private interface Request<T>{T run(DataInputStream in,DataOutputStream out)throws IOException;}
+ private static <T>T call(Request<T> r)throws IOException{Properties p=new Properties();Path f=Path.of("config","auth.properties");if(Files.exists(f))try(InputStream x=Files.newInputStream(f)){p.load(x);}String h=p.getProperty("auth.server.host","127.0.0.1").trim();int port=Integer.parseInt(p.getProperty("auth.server.port","55555"));try(Socket s=new Socket()){s.connect(new InetSocketAddress(h,port),4000);s.setSoTimeout(7000);return r.run(new DataInputStream(s.getInputStream()),new DataOutputStream(s.getOutputStream()));}}
+ private static void password(DataOutputStream o,char[] pw)throws IOException{byte[] b=new String(pw).getBytes(StandardCharsets.UTF_8);if(b.length<1||b.length>MAX)throw new IOException("비밀번호 길이를 확인해줘.");o.writeInt(b.length);o.write(b);o.flush();Arrays.fill(b,(byte)0);}
+ public static ClientDataStore.Account authenticate(String u,char[] pw)throws IOException{try{return call((in,out)->{out.writeUTF("LOGIN");out.writeUTF(u==null?"":u.trim());password(out,pw);if(!in.readBoolean())return null;return new ClientDataStore.Account(in.readLong(),in.readUTF(),in.readUTF());});}finally{Arrays.fill(pw,'\0');}}
+ public static boolean hasAccounts()throws IOException{return call((in,out)->{out.writeUTF("HAS_ACCOUNTS");out.flush();return in.readBoolean();});}
+ public static void register(String name,char[] pw,String role,ClientDataStore.Account actor)throws IOException{try{call((in,out)->{out.writeUTF("REGISTER");out.writeUTF(name);out.writeUTF(role);out.writeBoolean(actor!=null);if(actor!=null){out.writeLong(actor.id);out.writeUTF(actor.username);out.writeUTF(actor.role);}password(out,pw);boolean ok=in.readBoolean();String msg=in.readUTF();if(!ok)throw new IOException(msg);return null;});}finally{Arrays.fill(pw,'\0');}}
+ public static void changePassword(ClientDataStore.Account a,char[] oldPw,char[] newPw)throws IOException{try{call((in,out)->{out.writeUTF("CHANGE_PASSWORD");out.writeLong(a.id);out.writeUTF(a.username);out.writeUTF(a.role);password(out,oldPw);password(out,newPw);boolean ok=in.readBoolean();String m=in.readUTF();if(!ok)throw new IOException(m);return null;});}finally{Arrays.fill(oldPw,'\0');Arrays.fill(newPw,'\0');}}
+ public static String listUsers(ClientDataStore.Account a)throws IOException{return call((in,out)->{out.writeUTF("LIST_USERS");out.writeLong(a.id);out.writeUTF(a.username);out.writeUTF(a.role);out.flush();boolean ok=in.readBoolean();String m=in.readUTF();if(!ok)throw new IOException(m);return m;});}
+}

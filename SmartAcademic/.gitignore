@@ -1,0 +1,8 @@
+**/target/
+**/bin/
+**/config/auth.properties
+**/config/db.properties
+**/data/
+*.log
+.DS_Store
+Thumbs.db
